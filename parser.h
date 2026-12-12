@@ -248,9 +248,6 @@ TARE_DEF bool parse_file(Parser *p) {
   bool debug = false;
   if (debug) print_functions(p);
 
-  /* p->stack.count = 0; */
-  /* if (p->stack.items) free(p->stack.items); */
-
   return true;
 }
 
@@ -295,8 +292,6 @@ TARE_DEF bool parse_statement(Parser *p) {
     case KEY_A: case KEY_S:
     case KEY_I: case KEY_D:
       // TODO: decide if these should be expressions or not
-      /* if (!parse_expression(p)) return false; */
-      /* if (!expect_special(t, END)) return false; */
       break;
     case KEY_R8: case KEY_R16: case KEY_R32: case KEY_R64:
       op.type = OP_READ_SIZE;
@@ -310,7 +305,6 @@ TARE_DEF bool parse_statement(Parser *p) {
       {
         size_t save = p->func->count;
         Operation address = {.start = op.start, .type = OP_ADDRESS,
-                             /* .op = t->index}; */
                              .op = p->func->count};
         op.type = OP_CONDITIONAL;
         da_append(p->func, address);
@@ -324,27 +318,6 @@ TARE_DEF bool parse_statement(Parser *p) {
         }
         if (!expect_special(t, DEF)) return false;
         if (!next_token(t)) return false;
-
-        /* if (t->t->t == TOKEN_TYPE_SPECIAL) { */
-        /*   if (t->t->s == BLK_BGN) { */
-        /*     op.op = t->t->jmp; */
-        /*     if (!next_token(t)) return false; */
-        /*   } */
-        /* } else { */
-        /*   bool found = false; */
-        /*   for (Token *tok = t->t; tok < t->items + t->count; tok++) { */
-        /*     if (tok->t != TOKEN_TYPE_SPECIAL) continue; */
-        /*     if (tok->s == END) { */
-        /*       op.op = (size_t) (tok - t->items); */
-        /*       found = true; */
-        /*     } else if (tok->s == BLK_BGN) { */
-        /*       op.op = t->t->jmp; */
-        /*       found = true; */
-        /*     } */
-        /*     if (found) break; */
-        /*   } */
-        /*   if (!found) return false; */
-        /* } */
 
         size_t tokenizer_save = t->index;
         size_t parser_save = p->func->count;
@@ -370,12 +343,6 @@ TARE_DEF bool parse_statement(Parser *p) {
           da_append(p->gotos, op.op);
         }
 
-        /* while (t->index != op.op) { */
-        /*   if (!parse_statement(p)) return false; */
-        /*   if (t->index == op.op) break; */
-        /*   if (!next_token(t)) return false; */
-        /* } */
-
         if (!parse_statement(p)) return false;
 
         if (op.start->k == KEY_WHILE) {
@@ -389,7 +356,6 @@ TARE_DEF bool parse_statement(Parser *p) {
         if (address.start->k == KEY_WHILE) da_append(p->func, op);
 
         address.start = t->t;
-        /* address.op = t->index; */
         address.op = p->func->count;
         da_append(p->func, address);
         if (!condition) p->func->count = save;
@@ -398,7 +364,6 @@ TARE_DEF bool parse_statement(Parser *p) {
     case KEY_BREAK: case KEY_CONT:
       op.type = OP_GOTO;
       if (p->gotos->count < 2) return false;
-      /* assert(p->gotos->count == 2 && "what?"); */
       {
         size_t count = p->gotos->count;
         size_t *gotos = p->gotos->items;
@@ -411,18 +376,6 @@ TARE_DEF bool parse_statement(Parser *p) {
       da_append(p->func, op);
       break;
     case KEY_FUNC:
-      /* { */
-      /*   if (!expect_fid(t)) return false; */
-      /*   const Token *name = t->t; */
-      /*   size_t fid = t->t->fid; */
-      /*   Func *fn = p->fns->items + fid; */
-      /*   // Should probably become more involved than this. */
-      /*   if (!to_token(t, fn->start)) return false; */
-      /*   p->func = p->funcs->items + fid; */
-      /*   p->func->name = sv_from_token(name); */
-      /* } */
-      /* return true; */
-
       if (!parse_func_sig(p)) return false;
       {
         size_t end = t->t->jmp;
@@ -996,7 +949,6 @@ TARE_DEF bool parse_expression(Parser *p) {
     op.op = t->t->fid;
     if (!expect_special(t, PAR_BGN)) return false;
     {
-      /* Function *fn = p->funcs->items + op.op; */
       size_t args = 0;
       // TODO: type-checking
       size_t end = t->t->jmp;
