@@ -64,7 +64,7 @@ TARE_DEF bool read_file(const char *path, String *buf) {
   buf->capacity = file_size;
   fseek(f, 0, SEEK_SET);
   if (fread(buf->items, file_size, 1, f) == 0) {
-    fprintf(stderr, "error: Could not read file `%s`. It there was an error, or the file was empty.\n", path);
+    fprintf(stderr, "error: Could not read file `%s`. Either there was an error, or the file was empty.\n", path);
   }
   buf->count = buf->capacity;
 
