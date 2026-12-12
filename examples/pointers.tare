@@ -54,6 +54,8 @@ r64
   print_number(pointer);
   stuff(@pointer);
   print_number(pointer);
+  stuff(addr(pointer));
+  print_number(pointer);
 
 
   u64 8numbers = 0;
@@ -64,6 +66,8 @@ r64
   u64 offset = 0;
   8numbers = mmap(8numbers, len, prot, flags, fd, offset);
   if ((8numbers + 1) == 0): {
+    // TODO: if some form of pointer support could be added, string
+    // support should also be added
     r8
     clean_tape();
     a(101); n(); // 'e'
@@ -101,7 +105,8 @@ r64
   ind = 0;
 
   while (ind < len / 8): {
-    print_number(#(8numbers + ind * 8));
+    // print_number(#(8numbers + ind * 8));
+    print_number(deref(add(8numbers, mul(ind, 8))));
     ind++;
   }
 

@@ -430,7 +430,114 @@ TARE_DEF bool parse_statement(Parser *p) {
       if (!parse_expression(p)) return false;
       if (!expect_special(t, END)) return false;
       break;
-    case KEY_DEREF: unimpl("KEY_DEREF"); break;
+    case KEY_ADDR:
+      diag_errf(t, t->t,
+                "tare statements do not begin with keyword `%.*s`.\n",
+                SV_ARG(Keywords[t->t->k]));
+      return false;
+      break;
+    case KEY_DEREF:
+      {
+        op.type = OP_DEREF;
+        if (!next_token(t)) return false;
+        if (!parse_expression(p)) return false;
+
+        if (peek_next_token(t).t == TOKEN_TYPE_SPECIAL) {
+          if (peek_next_token(t).s == END) break;
+        }
+
+        if (!expect_special_many(t, SEP, EQUAL,
+                                 DIV, MOD, MULT, ADD, SUB, AND, OR))
+          return false;
+
+        Operation potential_arithmetics = {.start = t->t};
+        if (t->t->s == DIV) {
+          potential_arithmetics.type = OP_DIV;
+        } else if (t->t->s == MOD) {
+          potential_arithmetics.type = OP_MOD;
+        } else if (t->t->s == MULT) {
+          potential_arithmetics.type = OP_MUL;
+        } else if (t->t->s == ADD) {
+          potential_arithmetics.type = OP_ADD;
+          if (peek_next_token(t).t == TOKEN_TYPE_SPECIAL) {
+            if (peek_next_token(t).s != EQUAL) {
+              if (!expect_special(t, ADD)) return false;
+              if (!expect_special_many(t, END, SEP)) return false;
+              da_append(p->func, op);
+              Operation deref = {.start = op.start, .type = OP_DEREF};
+              da_append(p->func, deref);
+              Operation one = {.start = op.start, .type = OP_NUM, .op = 1};
+              da_append(p->func, one);
+              da_append(p->func, potential_arithmetics);
+              op.type = OP_ASSIGN;
+              da_append(p->func, op);
+              if (t->t->s == SEP) {
+                if (!next_token(t)) return false;
+                if (!parse_statement(p)) return false;
+              }
+              break;
+            }
+          }
+        } else if (t->t->s == SUB) {
+          potential_arithmetics.type = OP_SUB;
+          if (peek_next_token(t).t == TOKEN_TYPE_SPECIAL) {
+            if (peek_next_token(t).s != EQUAL) {
+              if (!expect_special(t, SUB)) return false;
+              if (!expect_special_many(t, END, SEP)) return false;
+              da_append(p->func, op);
+              Operation deref = {.start = op.start, .type = OP_DEREF};
+              da_append(p->func, deref);
+              Operation one = {.start = op.start, .type = OP_NUM, .op = 1};
+              da_append(p->func, one);
+              da_append(p->func, potential_arithmetics);
+              op.type = OP_ASSIGN;
+              da_append(p->func, op);
+              if (t->t->s == SEP) {
+                if (!next_token(t)) return false;
+                if (!parse_statement(p)) return false;
+              }
+              break;
+            }
+          }
+        } else if (t->t->s == AND) {
+          if (peek_next_token(t).t == TOKEN_TYPE_SPECIAL) {
+            if (peek_next_token(t).s != EQUAL) {
+              if (!expect_special(t, AND)) return false;
+              potential_arithmetics.type = OP_LOGICAL_AND;
+            }
+          } else potential_arithmetics.type = OP_BITWISE_AND;
+        } else if (t->t->s == OR) {
+          if (peek_next_token(t).t == TOKEN_TYPE_SPECIAL) {
+            if (peek_next_token(t).s != EQUAL) {
+              if (!expect_special(t, OR)) return false;
+              potential_arithmetics.type = OP_LOGICAL_OR;
+            }
+          } else potential_arithmetics.type = OP_BITWISE_OR;
+        } else {
+          if (t->t->s != SEP && t->t->s != EQUAL) {
+            unimpl("in parse statement");
+            return false;
+          }
+        }
+
+        bool assign_has_op = t->t->s != SEP && t->t->s != EQUAL;
+        if (assign_has_op) {
+          if (!expect_special_many(t, SEP, EQUAL)) return false;
+        } else op.type = OP_ASSIGN;
+
+        if (t->t->s == SEP) {
+          unimpl("SEP in parse statement");
+          return false;
+        }
+
+        if (t->t->s == EQUAL) {
+          if (!next_token(t)) return false;
+          if (!parse_expression(p)) return false;
+          if (assign_has_op) da_append(p->func, potential_arithmetics);
+          da_append(p->func, op);
+        }
+      }
+      break;
 
     case KEYWORD_TYPES: unimpl("KEYWORD_TYPES"); break;
 
@@ -567,12 +674,6 @@ TARE_DEF bool parse_statement(Parser *p) {
         }
 
         if (t->t->s == EQUAL) {
-          /* if (assign_has_op) { */
-          /*   da_append(p->func, op); */
-          /*   Operation deref = {.start = op.start, .type = OP_DEREF}; */
-          /*   da_append(p->func, deref); */
-          /*   op.type = OP_ASSIGN; */
-          /* } */
           if (!next_token(t)) return false;
           if (!parse_expression(p)) return false;
           if (assign_has_op) da_append(p->func, potential_arithmetics);
@@ -954,7 +1055,32 @@ TARE_DEF bool parse_expression(Parser *p) {
       if (!optimize_expression(p, &op)) return false;
       append_op(p, op);
       break;
-    case KEY_DEREF: unimpl("KEY_DEREF"); break;
+    case KEY_ADDR:
+      // TODO: try to find some way to warn about attempting to
+      // address expressions that cannot have a pointer to them taken.
+      op.type = OP_ADDR;
+      if (!next_token(t)) return false;
+      if (!parse_expression(p)) return false;
+      if (!optimize_expression(p, &op)) return false;
+#ifdef DEBUG
+      diag_errf(t, t->t, "current token.");
+#endif // DEBUG
+      if (p->func->items[p->func->count - 1].type == OP_DEREF) {
+        p->func->count--;
+      } else append_op(p, op);
+      break;
+    case KEY_DEREF:
+      // TODO: try to find some way to warn about attempting to
+      // dereference something that isn't actually a pointer.
+      op.type = OP_DEREF;
+      if (!next_token(t)) return false;
+      if (!parse_expression(p)) return false;
+      if (!optimize_expression(p, &op)) return false;
+#ifdef DEBUG
+      diag_errf(t, t->t, "current token.");
+#endif // DEBUG
+      append_op(p, op);
+      break;
 
     case KEYWORD_TYPES: unimpl("KEYWORD_TYPES"); break;
 
@@ -1537,7 +1663,7 @@ TARE_DEF bool is_token_expression(const Token *t) {
     case KEY_GREATER: case KEY_GREATER_EQUAL:
     case KEY_EQUAL: case KEY_NOT_EQUAL:
       return true;
-    case KEY_DEREF:
+    case KEY_ADDR: case KEY_DEREF:
       return false;
 
     case KEYWORD_TYPES: default: return false;

@@ -165,12 +165,13 @@ typedef enum {
   KEY_EQUAL,
   KEY_NOT_EQUAL,
 
+  KEY_ADDR,
   KEY_DEREF,
 
   KEYWORD_TYPES,
 } KeywordType;
 
-static_assert(KEYWORD_TYPES == 48, "Amount of keywords has changed. Please update the `Keywords` StringView array.");
+static_assert(KEYWORD_TYPES == 49, "Amount of keywords has changed. Please update the `Keywords` StringView array.");
 StringView Keywords[KEYWORD_TYPES] = {
   [KEY_F]             = SV_MAKE(f),
   [KEY_B]             = SV_MAKE(b),
@@ -229,6 +230,7 @@ StringView Keywords[KEYWORD_TYPES] = {
   [KEY_EQUAL]         = SV_MAKE(equal),
   [KEY_NOT_EQUAL]     = SV_MAKE(nequal),
 
+  [KEY_ADDR]          = SV_MAKE(addr),
   [KEY_DEREF]         = SV_MAKE(deref),
 };
 
