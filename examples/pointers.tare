@@ -1,0 +1,177 @@
+u64 PROT_EXEC = 4;
+    // Pages may be executed.
+
+u64 PROT_READ = 1;
+    // Pages may be read.
+
+u64 PROT_WRITE = 2;
+    // Pages may be written.
+
+u64 PROT_NONE = 0;
+    // Pages may not be accessed.
+
+u64 MAP_SHARED = 1;
+u64 MAP_SHARED_VALIDATE = 3;
+u64 MAP_PRIVATE = 2;
+u64 MAP_32BIT = 64;
+u64 MAP_ANON = 32;
+u64 MAP_ANONYMOUS = 32;
+u64 MAP_DENYWRITE = 2048;
+u64 MAP_EXECUTABLE = 4096;
+u64 MAP_FILE = 0;
+u64 MAP_FIXED = 16;
+u64 MAP_FIXED_NOREPLACE = 1048576;
+u64 MAP_GROWSDOWN = 256;
+u64 MAP_HUGETLB = 262144;
+u64 MAP_HUGE_2MB = 1409286144;
+u64 MAP_HUGE_1GB = 2013265920;
+u64 MAP_LOCKED = 8192;
+u64 MAP_NONBLOCK = 65536;
+u64 MAP_NORESERVE = 16384;
+u64 MAP_POPULATE = 32768;
+u64 MAP_STACK = 131072;
+u64 MAP_SYNC = 524288;
+
+u64 EACCES = 13;
+u64 EAGAIN = 11;
+u64 EBADF = 9;
+u64 EEXIST = 17;
+u64 EINVAL = 22;
+u64 ENFILE = 23;
+u64 ENODEV = 19;
+u64 ENOMEM = 12;
+u64 EOVERFLOW = 75;
+u64 EPERM = 1;
+u64 ETXTBSY = 26;
+u64 SIGSEGV = 11;
+u64 SIGBUS = 7;
+
+u64 invalid_memory = 0 - 1;
+
+func main: {
+r64
+  u64 pointer = 0;
+  print_number(pointer);
+  stuff(@pointer);
+  print_number(pointer);
+
+
+  u64 8numbers = 0;
+  u64 len = 64;
+  u64 prot = PROT_READ | PROT_WRITE;
+  u64 flags = MAP_PRIVATE | MAP_ANONYMOUS;
+  u64 fd = 0;
+  u64 offset = 0;
+  8numbers = mmap(8numbers, len, prot, flags, fd, offset);
+  if ((8numbers + 1) == 0): {
+    r8
+    clean_tape();
+    a(101); n(); // 'e'
+    a(114); n(); // 'r'
+    a(114); n(); // 'r'
+    a(111); n(); // 'o'
+    a(114); n(); // 'r'
+    a(58); n(); // ':'
+    a(32); n(); // ' '
+    a(109); n(); // 'm'
+    a(109); n(); // 'm'
+    a(97); n(); // 'a'
+    a(112); n(); // 'p'
+    a(32); n(); // ' '
+    a(102); n(); // 'f'
+    a(97); n(); // 'a'
+    a(105); n(); // 'i'
+    a(108); n(); // 'l'
+    a(101); n(); // 'e'
+    a(100); n(); // 'd'
+    a(33); n(); // '!'
+    a(10); n(); // '\n'
+    write(base, index);
+    ret;
+  }
+  print_number(8numbers);
+
+  u64 ind = 0;
+
+  while (ind < len / 8): {
+    #(8numbers + ind * 8) = ind;
+    ind++;
+  }
+
+  ind = 0;
+
+  while (ind < len / 8): {
+    print_number(#(8numbers + ind * 8));
+    ind++;
+  }
+
+  // // stuff(@8numbers);
+  // print_number(#8numbers);
+  // #8numbers = 16;
+
+  // u64 thing = @8numbers;
+  // print_number(thing);
+  munmap(8numbers, len);
+
+  ret;
+}
+
+func stuff(u64 pointer): {
+  #pointer = #pointer + 3;
+  // @pointer;
+  ret;
+}
+
+func print_number(u64 number): {
+  clean_tape();
+
+  r8
+  f(20);
+  
+  if (tape): s(tape);
+  a((number % 10) + 48);
+  number = (number - (number % 10)) / 10;
+  p();
+
+  while (number > 0): {
+    if (tape): s(tape);
+    a((number % 10) + 48);
+    number = (number - (number % 10)) / 10;
+    p();
+  }
+  
+  f(20);
+  if (tape): s(tape);
+  a(10);
+  n();
+
+  write(base, index);
+  ret;
+}
+
+// extern void *mmap (void *__addr, size_t __len, int __prot,
+// 		   int __flags, int __fd, __off_t __offset) __THROW;
+
+// sizeof off_t = 8
+
+func mmap(u64 where /* addr - pointer */, u64 len, u64 prot, u64 flags, u64 fd, u64 offset) => (u64 result): {
+  result = syscall(9, where, len, prot, flags, fd, offset);
+  ret;
+}
+
+// extern int munmap (void *__addr, size_t __len) __THROW;
+
+func munmap(u64 where /* addr - pointer */, u64 len) => (u64 error): {
+  error = syscall(11, where, len);
+  ret;
+}
+
+func clean_tape: {
+  r8
+  while (index >= 0): {
+    if tape: s(tape);
+    p();
+  }
+  ret;
+}
+

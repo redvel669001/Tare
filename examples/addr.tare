@@ -1,0 +1,6 @@
+func main: {
+  u64 number1 = 0;
+  u64 number2;
+  number2 = @number1;
+  ret;
+}

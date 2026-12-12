@@ -90,6 +90,7 @@ TARE_DEF void gen_logical(Generator *g, FILE *f);
 
 TARE_DEF void gen_comparison_op(Generator *g, FILE *f);
 
+TARE_DEF void gen_addr_op(FILE *f);
 TARE_DEF void gen_deref_op(FILE *f);
 
 TARE_DEF void gen_num_op(Generator *g, FILE *f);
@@ -284,6 +285,7 @@ TARE_DEF bool gen_op(Generator *g, FILE *f) {
   case OP_BITWISE_AND: case OP_BITWISE_OR: gen_bitwise(g, f); break;
   case OP_LOGICAL_AND: case OP_LOGICAL_OR: gen_logical(g, f); break;
 
+  case OP_ADDR: gen_addr_op(f); break;
   case OP_DEREF: gen_deref_op(f); break;
 
   case OP_NUM: gen_num_op(g, f); break;
@@ -832,6 +834,13 @@ TARE_DEF void gen_comparison_op(Generator *g, FILE *f) {
   fprintf(f, "%s QWORD rcx, QWORD [true]\n", inst);
 
   gen_push_to_ops_from_reg(f, "rcx");
+}
+
+// deref: @first
+TARE_DEF void gen_addr_op(FILE *f) {
+  // First argument
+  gen_pop_from_ops(f);
+  gen_push_to_ops_from_reg(f, "rsp");
 }
 
 // deref: [first]

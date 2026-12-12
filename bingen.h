@@ -233,6 +233,7 @@ TARE_DEF bool gen_comparison_op_bin(BinaryGenerator *b);
 TARE_DEF bool gen_bitwise_bin(BinaryGenerator *b);
 TARE_DEF bool gen_logical_bin(BinaryGenerator *b);
 
+TARE_DEF bool gen_addr_op_bin(BinaryGenerator *b);
 TARE_DEF bool gen_deref_op_bin(BinaryGenerator *b);
 
 TARE_DEF bool gen_num_op_bin(BinaryGenerator *b);
@@ -2528,6 +2529,7 @@ TARE_DEF bool gen_op_binary(BinaryGenerator *b) {
     if (!gen_logical_bin(b)) return false;
     break;
 
+  case OP_ADDR: if (!gen_addr_op_bin(b)) return false; break;
   case OP_DEREF: if (!gen_deref_op_bin(b)) return false; break;
 
   case OP_NUM: if (!gen_num_op_bin(b)) return false; break;
@@ -2938,6 +2940,13 @@ TARE_DEF bool gen_logical_bin(BinaryGenerator *b) {
 
   if (!gen_push_r64(b, RAX)) return false;
   return true;
+}
+
+TARE_DEF bool gen_addr_op_bin(BinaryGenerator *b) {
+  // First argument
+  if (!gen_pop_r64(b, RAX)) return false;
+  if (!gen_push_r64(b, RSP)) return false;
+  return false;
 }
 
 TARE_DEF bool gen_deref_op_bin(BinaryGenerator *b) {

@@ -77,6 +77,7 @@ typedef enum {
   OP_EQUAL,
   OP_NOT_EQUAL,
 
+  OP_ADDR,
   OP_DEREF,
 
   OP_NUM,
@@ -255,7 +256,7 @@ TARE_DEF StringView sv_from_token(const Token *t) {
   return (StringView) {.s = t->f, .l = t->l};
 }
 
-static_assert(OP_TYPES == 47, "update parse_statement");
+static_assert(OP_TYPES == 48, "update parse_statement");
 TARE_DEF bool parse_statement(Parser *p) {
   if (p == NULL) return false;
 
@@ -458,22 +459,127 @@ TARE_DEF bool parse_statement(Parser *p) {
     case BLK_END:
     case DQUOTE: case SQUOTE:
     case ESC: case SEP:
-      diag_errf(t, t->t,
-                "tare statements do not begin with special token `%c`.\n",
-                Specials[t->t->s]);
-      return false;
+    case ADDR:
+      // it might be fine to allow for tare statements to begin with
+      // ADDR, but properly checking it makes sense seems perhaps a
+      // bit annoying, so just throw an error.
     case DOT: case DEF: case DIV: case MOD: case MULT:
     case ADD: case SUB: case LESS: case GREATER:
+    case EQUAL: case NOT: case AND: case OR:
+      // TODO: maybe add something to possibly handle double specials:
+      // `!=`, `==`, `>=`, `<=`, `<<`, `>>`, `&&`, `||`
       diag_errf(t, t->t,
                 "tare statements do not begin with special token `%c`.\n",
                 Specials[t->t->s]);
       return false;
-    case EQUAL: unimpl("EQUAL"); break;
-    case NOT: case AND: case OR:
-      diag_errf(t, t->t,
-                "tare statements do not begin with special token `%c`.\n",
-                Specials[t->t->s]);
-      return false;
+    case DEREF:
+      {
+        op.type = OP_DEREF;
+        if (!next_token(t)) return false;
+        if (!parse_expression(p)) return false;
+
+        if (peek_next_token(t).t == TOKEN_TYPE_SPECIAL) {
+          if (peek_next_token(t).s == END) break;
+        }
+
+        if (!expect_special_many(t, SEP, EQUAL,
+                                 DIV, MOD, MULT, ADD, SUB, AND, OR))
+          return false;
+
+        Operation potential_arithmetics = {.start = t->t};
+        if (t->t->s == DIV) {
+          potential_arithmetics.type = OP_DIV;
+        } else if (t->t->s == MOD) {
+          potential_arithmetics.type = OP_MOD;
+        } else if (t->t->s == MULT) {
+          potential_arithmetics.type = OP_MUL;
+        } else if (t->t->s == ADD) {
+          potential_arithmetics.type = OP_ADD;
+          if (peek_next_token(t).t == TOKEN_TYPE_SPECIAL) {
+            if (peek_next_token(t).s != EQUAL) {
+              if (!expect_special(t, ADD)) return false;
+              if (!expect_special_many(t, END, SEP)) return false;
+              da_append(p->func, op);
+              Operation deref = {.start = op.start, .type = OP_DEREF};
+              da_append(p->func, deref);
+              Operation one = {.start = op.start, .type = OP_NUM, .op = 1};
+              da_append(p->func, one);
+              da_append(p->func, potential_arithmetics);
+              op.type = OP_ASSIGN;
+              da_append(p->func, op);
+              if (t->t->s == SEP) {
+                if (!next_token(t)) return false;
+                if (!parse_statement(p)) return false;
+              }
+              break;
+            }
+          }
+        } else if (t->t->s == SUB) {
+          potential_arithmetics.type = OP_SUB;
+          if (peek_next_token(t).t == TOKEN_TYPE_SPECIAL) {
+            if (peek_next_token(t).s != EQUAL) {
+              if (!expect_special(t, SUB)) return false;
+              if (!expect_special_many(t, END, SEP)) return false;
+              da_append(p->func, op);
+              Operation deref = {.start = op.start, .type = OP_DEREF};
+              da_append(p->func, deref);
+              Operation one = {.start = op.start, .type = OP_NUM, .op = 1};
+              da_append(p->func, one);
+              da_append(p->func, potential_arithmetics);
+              op.type = OP_ASSIGN;
+              da_append(p->func, op);
+              if (t->t->s == SEP) {
+                if (!next_token(t)) return false;
+                if (!parse_statement(p)) return false;
+              }
+              break;
+            }
+          }
+        } else if (t->t->s == AND) {
+          if (peek_next_token(t).t == TOKEN_TYPE_SPECIAL) {
+            if (peek_next_token(t).s != EQUAL) {
+              if (!expect_special(t, AND)) return false;
+              potential_arithmetics.type = OP_LOGICAL_AND;
+            }
+          } else potential_arithmetics.type = OP_BITWISE_AND;
+        } else if (t->t->s == OR) {
+          if (peek_next_token(t).t == TOKEN_TYPE_SPECIAL) {
+            if (peek_next_token(t).s != EQUAL) {
+              if (!expect_special(t, OR)) return false;
+              potential_arithmetics.type = OP_LOGICAL_OR;
+            }
+          } else potential_arithmetics.type = OP_BITWISE_OR;
+        } else {
+          if (t->t->s != SEP && t->t->s != EQUAL) {
+            unimpl("in parse statement");
+            return false;
+          }
+        }
+
+        bool assign_has_op = t->t->s != SEP && t->t->s != EQUAL;
+        if (assign_has_op) {
+          if (!expect_special_many(t, SEP, EQUAL)) return false;
+        } else op.type = OP_ASSIGN;
+
+        if (t->t->s == SEP) {
+          unimpl("SEP in parse statement");
+          return false;
+        }
+
+        if (t->t->s == EQUAL) {
+          /* if (assign_has_op) { */
+          /*   da_append(p->func, op); */
+          /*   Operation deref = {.start = op.start, .type = OP_DEREF}; */
+          /*   da_append(p->func, deref); */
+          /*   op.type = OP_ASSIGN; */
+          /* } */
+          if (!next_token(t)) return false;
+          if (!parse_expression(p)) return false;
+          if (assign_has_op) da_append(p->func, potential_arithmetics);
+          da_append(p->func, op);
+        }
+      }
+      break;
     case END:
       break;
     case SPECIAL_TYPES: unimpl("SPECIAL_TYPES"); break;
@@ -652,7 +758,7 @@ TARE_DEF bool parse_statement(Parser *p) {
   return true;
 }
 
-static_assert(OP_TYPES == 47, "update parse_expression");
+static_assert(OP_TYPES == 48, "update parse_expression");
 TARE_DEF bool parse_expression(Parser *p) {
   if (p == NULL) return false;
 
@@ -873,25 +979,17 @@ TARE_DEF bool parse_expression(Parser *p) {
     case END:
     case DOT:
     case DEF:
-      diag_errf(t, t->t,
-                "tare expressions do not begin with special token `%c`.\n",
-                Specials[t->t->s]);
-      return false;
     case DQUOTE: case SQUOTE: case ESC:
-      diag_errf(t, t->t,
-                "special token `%c` at beginning of tare expression doesn't make sense. This is probably a tokenizer error!\n", Specials[t->t->s]);
-      return false;
-    case SEP: unimpl("SEP"); break;
-
+    case SEP:
     case DIV: case MOD: case MULT: case ADD: case SUB: case AND: case OR:
+    case LESS: case GREATER: case EQUAL:
+      // TODO: maybe add something to possibly handle double specials:
+      // `!=`, `==`, `>=`, `<=`, `<<`, `>>`, `&&`, `||`
       diag_errf(t, t->t,
                 "tare expressions do not begin with special token `%c`.\n",
                 Specials[t->t->s]);
       return false;
 
-    case LESS: unimpl("LESS"); break;
-    case GREATER: unimpl("GREATER"); break;
-    case EQUAL: unimpl("EQUAL"); break;
     case NOT:
       op.type = OP_NOT;
       if (!next_token(t)) return false;
@@ -906,6 +1004,35 @@ TARE_DEF bool parse_expression(Parser *p) {
       if (!optimize_expression(p, &op)) return false;
       append_op(p, op);
       break;
+
+    case ADDR:
+      // TODO: try to find some way to warn about attempting to
+      // address expressions that cannot have a pointer to them taken.
+      op.type = OP_ADDR;
+      if (!next_token(t)) return false;
+      if (!parse_expression(p)) return false;
+      if (!optimize_expression(p, &op)) return false;
+#ifdef DEBUG
+      diag_errf(t, t->t, "current token.");
+#endif // DEBUG
+      if (p->func->items[p->func->count - 1].type == OP_DEREF) {
+        p->func->count--;
+      } else append_op(p, op);
+      break;
+
+    case DEREF:
+      // TODO: try to find some way to warn about attempting to
+      // dereference something that isn't actually a pointer.
+      op.type = OP_DEREF;
+      if (!next_token(t)) return false;
+      if (!parse_expression(p)) return false;
+      if (!optimize_expression(p, &op)) return false;
+#ifdef DEBUG
+      diag_errf(t, t->t, "current token.");
+#endif // DEBUG
+      append_op(p, op);
+      break;
+
     case SPECIAL_TYPES: unimpl("SPECIAL_TYPES"); break;
     }
 
@@ -969,7 +1096,7 @@ TARE_DEF bool parse_expression(Parser *p) {
   }
 
   if (prev.t == TOKEN_TYPE_SPECIAL) {
-    if (prev.s == NOT) return true;
+    if (prev.s == NOT || prev.s == ADDR || prev.s == DEREF) return true;
   }
 
   while (check_for_continued_expression(p)) {
@@ -980,7 +1107,7 @@ TARE_DEF bool parse_expression(Parser *p) {
   return true;
 }
 
-static_assert(OP_TYPES == 47, "update parse_expression_arithmetics");
+static_assert(OP_TYPES == 48, "update parse_expression_arithmetics");
 TARE_DEF bool parse_expression_arithmetics(Parser *p) {
   if (p == NULL) return false;
 
@@ -1000,13 +1127,14 @@ TARE_DEF bool parse_expression_arithmetics(Parser *p) {
   case END:
   case DOT:
   case DEF:
+  case SEP:
+  case ADDR: case DEREF:
     diag_errf(t, t->t, "tare expressions arithmetics do not begin with special token `%c`.\n", Specials[t->t->s]);
     return false;
   case DQUOTE: case SQUOTE: case ESC:
     diag_errf(t, t->t,
               "special token `%c` at beginning of tare expression arithmetifcs doesn't make sense. This is probably a tokenizer error!\n", Specials[t->t->s]);
     return false;
-  case SEP: unimpl("SEP"); break;
 
   case DIV: case MOD: case MULT: case ADD: case SUB:
     if (t->t->s == ADD) op.type = OP_ADD;
@@ -1215,13 +1343,26 @@ TARE_DEF bool optimize_expression(Parser *p, Operation *op) {
     }
     break;
 
+  case OP_ADDR:
+#ifdef DEBUG
+    {
+      Tokenizer *t = p->t;
+      t->t = op->start;
+      unimpl("OP_ADDR optimization");
+      return false;
+    }
+#endif // DEBUG
+    break;
+
   case OP_DEREF:
+#ifdef DEBUG
     {
       Tokenizer *t = p->t;
       t->t = op->start;
       unimpl("OP_DEREF optimization");
       return false;
     }
+#endif // DEBUG
     break;
 
   case OP_ASSIGN:
@@ -1251,6 +1392,7 @@ TARE_DEF bool check_for_continued_expression(Parser *p) {
   case PAR_BGN: case PAR_END: case GRP_BGN: case GRP_END:
   case BLK_BGN: case BLK_END: case DQUOTE: case SQUOTE:
   case ESC: case SEP: case END: case DOT: case DEF:
+  case ADDR: case DEREF:
     return false;
   case DIV: case MOD: case MULT: case ADD: case SUB:
   case LESS: case GREATER: case EQUAL: case NOT:
@@ -1269,7 +1411,8 @@ TARE_DEF OpPrec get_prec_by_op_type(OpType type) {
   case OP_CONDITIONAL: case OP_GOTO: case OP_ADDRESS:
   case OP_FUNCALL: case OP_RET: case OP_WRITE: case OP_READ: case OP_SYSCALL:
   case OP_TAPE: case OP_HEAD: case OP_BASE: case OP_INDEX: case OP_LENGTH:
-  case OP_CONST: case OP_PUSH: case OP_POP: case OP_NUM:
+  case OP_CONST: case OP_PUSH: case OP_POP:
+  case OP_ADDR: case OP_DEREF: case OP_NUM:
   case OP_POP_FROM_OPS: case OP_TYPES:
     return OP_PRECS;
 
@@ -1292,7 +1435,6 @@ TARE_DEF OpPrec get_prec_by_op_type(OpType type) {
     /* return OP_PRECS; // TODO: fix this */
 
   case OP_SHL: case OP_SHR: return PREC_SHL_SHR;
-  case OP_DEREF: return OP_PRECS;
 
   case OP_NOT: return OP_PRECS;
 
@@ -1308,6 +1450,7 @@ TARE_DEF OpPrec get_prec_by_special_type(SpecialType s) {
   case PAR_BGN: return PREC_PAR_BGN;
   case PAR_END: case GRP_BGN: case GRP_END: case BLK_BGN: case BLK_END:
   case DQUOTE: case SQUOTE: case ESC: case SEP: case END: case DOT: case DEF:
+  case ADDR: case DEREF:
     return OP_PRECS;
   case DIV: case MOD: case MULT: return PREC_MUL_DIV_REM;
   case ADD: case SUB: return PREC_ADD_SUB;
@@ -1419,7 +1562,9 @@ TARE_DEF bool is_token_expression(const Token *t) {
 
     case LESS: case GREATER: case EQUAL: return false;
     case NOT:
-      return true;
+    case ADDR: case DEREF: // this should be correct, but it requires
+                           // some checking
+      return false;
       /* return false; */
     case SPECIAL_TYPES: return false;
     }
@@ -1544,7 +1689,23 @@ TARE_DEF bool pop_stack(Parser *p) {
     if (!pop_stack(p)) return false;
     break;
 
-  case OP_DEREF: return true; // not sure how to handle this yet
+  case OP_DEREF:
+#ifdef DEBUG
+    {
+      Tokenizer *t = p->t;
+      unimpl("OP_DEREF");
+    }
+#endif // DEBUG
+    return true; // not sure how to handle this yet
+
+  case OP_ADDR:
+#ifdef DEBUG
+    {
+      Tokenizer *t = p->t;
+      unimpl("OP_ADDR");
+    }
+#endif // DEBUG
+    return true; // not sure how to handle this yet
 
   case OP_NUM:
     break;
@@ -1585,7 +1746,7 @@ TARE_DEF bool op_has_side_effect(Operation *op) {
   case OP_EQUAL: case OP_NOT_EQUAL:
     return false;
 
-  case OP_DEREF: return true; // ????
+  case OP_ADDR: case OP_DEREF: return true; // ????
 
   case OP_NUM: return false;
 
@@ -2081,6 +2242,7 @@ TARE_DEF const char *op_type_as_string(OpType type) {
   case OP_LOGICAL_AND: return "OP_LOGICAL_AND";
   case OP_LOGICAL_OR: return "OP_LOGICAL_OR";
 
+  case OP_ADDR: return "OP_ADDR";
   case OP_DEREF: return "OP_DEREF";
 
   case OP_NUM: return "OP_NUM";

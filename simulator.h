@@ -266,6 +266,13 @@ TARE_DEF bool sim_op(Simulator *sim) {
     }
     break;
 
+  case OP_ADDR:
+    {
+      fprintf(stderr, "%s:%d: OP_ADDR unimplemented here.\n", __FILE__, __LINE__);
+      return false;
+    }
+    break;
+
   case OP_DEREF:
     {
       if (stack->count < 1) return false;
