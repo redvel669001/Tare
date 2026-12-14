@@ -57,7 +57,6 @@ r64
   stuff(addr(pointer));
   print_number(pointer);
 
-
   u64 8numbers = 0;
   u64 len = 64;
   u64 prot = PROT_READ | PROT_WRITE;
@@ -118,6 +117,67 @@ r64
   // print_number(thing);
   munmap(8numbers, len);
 
+  clean_tape();
+  s(tape);
+  a(10);
+  write(head, 1);
+  clean_tape();
+  s(tape);
+  a(10);
+  write(head, 1);
+  clean_tape();
+
+  u64 first = 3;
+  u64 second = 5;
+  print_number(first);
+  print_number(second);
+
+  swap(@first, @second);
+
+  clean_tape();
+  s(tape);
+  a(10);
+  write(head, 1);
+  clean_tape();
+  s(tape);
+  a(10);
+  write(head, 1);
+  clean_tape();
+
+  print_number(first);
+  print_number(second);
+
+  clean_tape();
+  s(tape);
+  a(10);
+  write(head, 1);
+  clean_tape();
+  s(tape);
+  a(10);
+  write(head, 1);
+  clean_tape();
+
+  u64 funky = 32;
+  u64 funky2 = @funky;
+  print_number(funky);
+  funky_stuff(@funky2);
+  print_number(funky);
+
+  clean_tape();
+  s(tape);
+  a(10);
+  write(head, 1);
+  clean_tape();
+  s(tape);
+  a(10);
+  write(head, 1);
+  clean_tape();
+
+  ret;
+}
+
+func funky_stuff(u64 pointer): {
+  ##pointer = 3;
   ret;
 }
 
@@ -132,7 +192,7 @@ func print_number(u64 number): {
 
   r8
   f(20);
-  
+
   if (tape): s(tape);
   a((number % 10) + 48);
   number = (number - (number % 10)) / 10;
@@ -144,7 +204,7 @@ func print_number(u64 number): {
     number = (number - (number % 10)) / 10;
     p();
   }
-  
+
   f(20);
   if (tape): s(tape);
   a(10);
@@ -180,3 +240,10 @@ func clean_tape: {
   ret;
 }
 
+func swap(u64 first, u64 second): {
+  u64 temp;
+  temp = #first;
+  #first = #second;
+  #second = temp;
+  ret;
+}
