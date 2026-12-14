@@ -27,6 +27,9 @@ TARE_DEF bool check_bounds(size_t index, size_t count);
 #define PARSER_IMPLEMENTATION
 #include "parser.h"
 
+#define ASSEMBLER_IMPLEMENTATION
+#include "assembler.h"
+
 #define CODEGEN_IMPLEMENTATION
 #include "codegen.h"
 
@@ -477,10 +480,13 @@ TARE_DEF int comp_or_sim_once(Paths paths) {
   Longs gotos = {0};
   Vars globals = {0};
   Parser p = {.t = &t, .funcs = &funcs, .gotos = &gotos, .globals = &globals};
+  Instructions ins = { .t = &t, .globals = p.globals };
   if (time_parsing.value.on) start = get_current_time();
   if (!parse_file(&p)) return 1;
   if (time_parsing.value.on) end = get_current_time();
   if (time_parsing.value.on) print_elapsed_time(start, end, "Parsing");
+
+  assemble_file(&p, &ins);
 
   Cmd cmd = {0};
 

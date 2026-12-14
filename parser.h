@@ -200,7 +200,7 @@ TARE_DEF size_t get_lvars_size(Function *fn);
 TARE_DEF size_t get_args_size_with_padding(Function *fn);
 TARE_DEF size_t get_rets_size_with_padding(Function *fn);
 TARE_DEF size_t get_lvars_size_with_padding(Function *fn);
-TARE_DEF size_t get_var_offset(size_t vid, Vars *vars);
+TARE_DEF size_t get_var_offset(size_t vid, const Vars *vars);
 
 TARE_DEF const char *op_type_as_string(OpType type); // For debugging.
 TARE_DEF void print_var(const Var *var, size_t i);
@@ -2301,7 +2301,7 @@ TARE_DEF size_t get_lvars_size_with_padding(Function *fn) {
   return get_vars_size_with_padding(&fn->lvars);
 }
 
-TARE_DEF size_t get_var_offset(size_t vid, Vars *vars) {
+TARE_DEF size_t get_var_offset(size_t vid, const Vars *vars) {
   if (vars == NULL) return -1;
   if (vid > vars->count) return -1;
 

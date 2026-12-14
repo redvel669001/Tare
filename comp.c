@@ -180,6 +180,7 @@ int main(int argc, char **argv) {
 
   enum {
     TARE_SOURCE_TARE_C = 0,
+    TARE_SOURCE_ASSEMBLER_H,
     TARE_SOURCE_CMD_H,
     TARE_SOURCE_CODEGEN_H,
     TARE_SOURCE_BINGEN_H,
@@ -207,6 +208,7 @@ int main(int argc, char **argv) {
   static_assert(SOURCES_COUNT == PROGRAMS_COUNT);
   const char *tare_sources[TARE_SOURCES] = {
     [TARE_SOURCE_TARE_C] = "./tare.c",
+    [TARE_SOURCE_ASSEMBLER_H] = "./assembler.h",
     [TARE_SOURCE_CMD_H] = "./cmd.h",
     [TARE_SOURCE_CODEGEN_H] = "./codegen.h",
     [TARE_SOURCE_BINGEN_H] = "./bingen.h",

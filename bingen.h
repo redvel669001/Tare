@@ -33,18 +33,6 @@ typedef struct {
 } Patches;
 
 typedef struct {
-  size_t fni;
-  size_t index;
-  size_t addr;
-} Address;
-
-typedef struct {
-  Address *items;
-  size_t count;
-  size_t capacity;
-} Addresses;
-
-typedef struct {
   Longs *longs; // Numbers too big to be passed directly to registers.
   Longs *longs_locations;
   struct {
@@ -247,8 +235,6 @@ TARE_DEF bool gen_lvid_op_bin(BinaryGenerator *b);
 TARE_DEF bool gen_rvid_op_bin(BinaryGenerator *b);
 TARE_DEF bool gen_avid_op_bin(BinaryGenerator *b);
 
-TARE_DEF void append_address(BinaryGenerator *b, size_t fni, size_t index);
-
 TARE_DEF size_t *find_long_address(BinaryGenerator *b, size_t op);
 TARE_DEF size_t *find_addr(BinaryGenerator *b, size_t fni, size_t index);
 
@@ -295,7 +281,7 @@ TARE_DEF bool gen_elf(const char *output, BinaryGenerator *b) {
     for (size_t j = 0; j < fn->count; j++) {
       Operation *op = fn->items + j;
       if (op->type == OP_ADDRESS) {
-        append_address(b, i, op->op);
+        append_address(b->addrs, i, op->op);
       } else if (op->type == OP_NUM) {
         if (!(op->op < ((R32_MAX) >> 1))) {
           da_append(b->longs, op->op);
@@ -3081,11 +3067,6 @@ TARE_DEF bool gen_avid_op_bin(BinaryGenerator *b) {
   }
   if (!gen_push_r64(b, RAX)) return false;
   return true;
-}
-
-TARE_DEF void append_address(BinaryGenerator *b, size_t fni, size_t index) {
-  Address addr = { .fni = fni, .index = index, };
-  da_append(b->addrs, addr);
 }
 
 TARE_DEF size_t *find_long_address(BinaryGenerator *b, size_t op) {

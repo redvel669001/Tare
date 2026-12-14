@@ -116,11 +116,6 @@ TARE_DEF void check_failure(const Tokenizer *t, String *errors, Longs *error_ind
 
 TARE_DEF size_t find_long(Longs *longs, size_t op);
 
-#define R8_MAX ((size_t) 1<<8) - 1
-#define R16_MAX ((size_t) 1<<16) - 1
-#define R32_MAX ((size_t) 1<<32) - 1
-#define R64_MAX (size_t) -1
-
 #endif // CODEGEN_H_
 #ifdef CODEGEN_IMPLEMENTATION
 
